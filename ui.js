@@ -6,8 +6,8 @@ const Game = window.MonopolyGame, AI = window.MonopolyAI;
 const { SPACES, GROUPS } = window.MONOPOLY_DATA;
 const SAVE_KEY = "monopoly-v1";
 
-const PLAYER_COLORS = ["#ff6b6b", "#45c4e0", "#9ede4f", "#b28dff", "#ff9f45", "#5fe0b7"];
-const BOT_NAMES = ["Botrick", "Tin Tina", "Chip", "Robo Rico", "Beep"];
+const PLAYER_COLORS = ["#d95f5f", "#5aa7e8", "#8fc95a", "#a97fe8", "#e0a44f", "#5fd0b0"];
+const BOT_NAMES = ["The Duke", "Vivienne", "Mr. Ashford", "Contessa", "Sterling"];
 
 // Scribble icon registry, same convention as ../icons.js — no emoji in chrome.
 const M_ICON = {
