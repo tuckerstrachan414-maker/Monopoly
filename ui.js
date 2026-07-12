@@ -200,6 +200,8 @@ function cellHTML(i) {
     inner += '<div class="ownerbar" style="background:' + G.players[st.owner].color + '"></div>';
   }
   const cls = "cell" + (corner ? " corner" : "") + (st && st.mortgaged ? " mortgaged" : "") +
+    (st && st.owner !== -1 ? " owned" : "") +
+    (s.kind === "chance" || s.kind === "chest" ? " " + s.kind : "") +
     (Game.cur(G).pos === i ? " here" : "");
   return '<div class="' + cls + '" data-i="' + i + '" style="grid-row:' + r + ";grid-column:" + c + '" title="' + esc(s.name) + '">' + inner + "</div>";
 }
