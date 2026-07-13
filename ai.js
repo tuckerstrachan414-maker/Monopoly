@@ -9,6 +9,7 @@ const Game = (typeof module !== "undefined" && module.exports)
   ? require("./game.js")
   : root.MonopolyGame;
 const { SPACES } = Game;
+const GROUPS = Game.DATA.GROUPS;
 
 const CASH_FLOOR = 150;   // keep this much back when buying land
 const BUILD_BUFFER = 200; // keep this much back when building
@@ -80,7 +81,68 @@ function choose(G) {
   return null;
 }
 
-const API = { choose };
+// --- trade evaluation -----------------------------------------------------
+// A bot never proposes trades on its own turn (keeps the game loop terminating),
+// but it will weigh an offer a human puts in front of it. Scoring rewards
+// completing your own colour groups and punishes handing an opponent theirs.
+function norm(x) {
+  x = x || {};
+  return { props: (x.props || []).map(Number), cash: Math.max(0, x.cash | 0), jail: Math.max(0, x.jail | 0) };
+}
+function stratScore(G, me, ownerOf, cash) {
+  let s = cash;
+  for (const sp of SPACES) {
+    if (sp.kind !== "prop" && sp.kind !== "rail" && sp.kind !== "util") continue;
+    if (ownerOf(sp.i) !== me) continue;
+    const st = G.props[sp.i];
+    s += st.mortgaged ? Math.floor(sp.price / 2) : sp.price;
+  }
+  // Owning a whole set is worth far more than the sum of its deeds.
+  for (const g of Object.keys(GROUPS)) {
+    const grp = SPACES.filter(x => x.group === g);
+    if (!grp.length) continue;
+    if (grp.every(x => ownerOf(x.i) === me)) {
+      const mult = (g === "rail" || g === "util") ? 0.6 : 1.4;
+      s += grp.reduce((a, x) => a + x.price, 0) * mult;
+    }
+  }
+  return s;
+}
+// offer is from the proposer's POV: {from, to, give, get}. `me` (= offer.to)
+// receives `give` and hands over `get`. Returns true to accept.
+function evalTrade(G, me, offer) {
+  const give = norm(offer.give), get = norm(offer.get);
+  const moved = {};
+  for (const i of give.props) moved[i] = me;         // I receive these
+  for (const i of get.props) moved[i] = offer.from;  // I give these away
+  const ownerBefore = (i) => G.props[i].owner;
+  const ownerAfter = (i) => (i in moved) ? moved[i] : G.props[i].owner;
+
+  const cashBefore = G.players[me].cash;
+  const cashAfter = cashBefore + give.cash - get.cash;
+  if (cashAfter < 0) return false;
+  const jailBefore = G.players[me].jailCards.length;
+  const jailAfter = jailBefore + give.jail - get.jail;
+
+  let before = stratScore(G, me, ownerBefore, cashBefore) + jailBefore * 50;
+  let after = stratScore(G, me, ownerAfter, cashAfter) + jailAfter * 50;
+
+  // Don't gift-wrap a monopoly for the proposer.
+  for (const g of new Set(get.props.map(i => SPACES[i].group))) {
+    const grp = SPACES.filter(x => x.group === g);
+    if (grp.length && grp.every(x => ownerAfter(x.i) === offer.from)) {
+      after -= grp.reduce((a, x) => a + x.price, 0) * 0.9;
+    }
+  }
+  // Never drain the war chest for a marginal gain.
+  if (cashAfter < 100 && after < before * 1.15) return false;
+  // Otherwise take any deal that genuinely improves the strategic position.
+  // (Even swaps net ~zero and the opponent-monopoly penalty above sinks the
+  // dangerous ones, so a bare positive delta is the right bar.)
+  return after > before + 0.5;
+}
+
+const API = { choose, evalTrade };
 if (typeof module !== "undefined" && module.exports) module.exports = API;
 else root.MonopolyAI = API;
 })(typeof globalThis !== "undefined" ? globalThis : this);

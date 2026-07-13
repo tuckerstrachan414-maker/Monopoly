@@ -1,6 +1,6 @@
 // Monopoly service worker — cache-first for the app shell so it works
 // offline once visited. Bump CACHE_V when shipping changes so clients refresh.
-const CACHE_V = "monopoly-v3";
+const CACHE_V = "monopoly-v4";
 const SHELL = ["./", "index.html", "styles.css", "board-data.js", "game.js", "ai.js", "ui.js"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE_V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

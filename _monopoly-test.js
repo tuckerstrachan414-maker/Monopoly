@@ -281,6 +281,66 @@ const P = (G, i) => G.players[i];
   eq(S.turn, 1, "save: turn advanced on resumed game");
 }
 
+// ---- trading ------------------------------------------------------------
+{
+  const G = mk(2);
+  G.props[1].owner = 0; G.props[3].owner = 1;
+  const r = d(G, { type: "trade", to: 1, give: { props: [1], cash: 50 }, get: { props: [3] } });
+  eq(r.ok, true, "trade: valid swap accepted");
+  eq(G.props[1].owner, 1, "trade: given property changed hands");
+  eq(G.props[3].owner, 0, "trade: received property changed hands");
+  eq(P(G, 0).cash, 1450, "trade: proposer paid the $50 side payment");
+  eq(P(G, 1).cash, 1550, "trade: partner received the $50");
+}
+{
+  const G = mk(2);
+  G.props[1].owner = 0;
+  eq(d(G, { type: "trade", to: 1, give: { props: [3] }, get: {} }).ok, false, "trade: can't give what you don't own");
+  eq(d(G, { type: "trade", to: 0, give: { props: [1] }, get: {} }).ok, false, "trade: can't trade with yourself");
+  eq(d(G, { type: "trade", to: 1, give: {}, get: {} }).ok, false, "trade: empty offer rejected");
+  eq(d(G, { type: "trade", to: 1, give: { cash: 9999 }, get: {} }).ok, false, "trade: can't offer cash you lack");
+}
+{
+  const G = mk(2);
+  G.props[1].owner = 0; G.props[3].owner = 0; G.props[1].houses = 1;
+  eq(d(G, { type: "trade", to: 1, give: { props: [3] }, get: {} }).ok, false, "trade: blocked while the set has houses");
+}
+{
+  const G = mk(2);
+  roll(G, 1, 2); // Alfa -> Baltic, purchase pending
+  ok(G.pending && G.pending.type === "buy", "trade: (setup) landed on a buy");
+  eq(d(G, { type: "trade", to: 1, give: { cash: 10 }, get: {} }).ok, false, "trade: blocked during a pending decision");
+}
+{
+  // jail-free card can be part of a trade
+  const G = mk(2);
+  P(G, 0).jailCards = ["chance"];
+  const r = d(G, { type: "trade", to: 1, give: { jail: 1 }, get: { cash: 40 } });
+  eq(r.ok, true, "trade: jail card for cash accepted");
+  eq(P(G, 1).jailCards.length, 1, "trade: jail card moved to partner");
+  eq(P(G, 0).cash, 1540, "trade: proposer got the $40");
+}
+
+// ---- AI trade evaluation ------------------------------------------------
+{
+  const G = mk(2);
+  G.props[1].owner = 1; G.props[3].owner = 0; // Bravo has one brown, Alfa the other
+  ok(AI.evalTrade(G, 1, { from: 0, to: 1, give: { props: [3] }, get: { cash: 60 } }),
+    "ai-trade: accepts a deal that completes its monopoly");
+  ok(!AI.evalTrade(G, 1, { from: 0, to: 1, give: { cash: 1 }, get: { props: [1] } }),
+    "ai-trade: rejects giving a deed away for a token");
+}
+
+// ---- lastCard carries a kind for the reveal -----------------------------
+{
+  const collect = CHEST.findIndex(c => c.act.kind === "collect");
+  const G = mk(2);
+  G.chest = [collect, ...G.chest.filter(i => i !== collect)];
+  roll(G, 1, 1); // -> 2 Community Chest
+  ok(G.lastCard && G.lastCard.kind === "collect", "card: lastCard exposes act kind for the UI");
+  eq(G.lastCard.deck, "chest", "card: lastCard records the deck");
+}
+
 // ---- full AI games -------------------------------------------------------
 // Bots don't trade, so a 4-bot game can legitimately never form a monopoly
 // and stall; we assert completion on 2-bot games (monopolies almost always

@@ -288,7 +288,8 @@ function drawCard(G, deck) {
   const idx = G[deck].shift();
   const card = cards[idx];
   const p = cur(G);
-  G.lastCard = { deck, text: card.text };
+  // kind lets the UI style the reveal (reward vs penalty vs a move card).
+  G.lastCard = { deck, text: card.text, kind: card.act.kind };
   log(G, (deck === "chance" ? "Chance" : "Community Chest") + ": " + card.text);
   if (card.act.kind === "jailfree") {
     p.jailCards.push(deck); // card stays out of the deck while held
@@ -398,6 +399,70 @@ function tryMortgage(G, pid, i) {
   return true;
 }
 
+// --- trading (negotiate property/cash swaps between two players) ----------
+// A deed can change hands only when its whole colour group is bare — houses
+// must be sold back first (standard rule). Mortgaged deeds trade as-is.
+function tradeable(G, i) {
+  const s = SPACES[i], st = G.props[i];
+  if (!st) return false;
+  if (st.houses > 0) return false;
+  if (s.kind === "prop" && groupSpaces(s.group).some(g => G.props[g.i].houses > 0)) return false;
+  return true;
+}
+
+// Normalise an offer side to {props:[int], cash:int>=0, jail:int>=0}.
+function normSide(x) {
+  x = x || {};
+  return {
+    props: (x.props || []).map(Number),
+    cash: Math.max(0, x.cash | 0),
+    jail: Math.max(0, x.jail | 0),
+  };
+}
+
+// Returns an error string if the swap is illegal, or null if it's valid.
+// `give`/`get` are from `fromId`'s point of view: fromId gives `give`,
+// receives `get` from `toId`.
+function canTrade(G, fromId, toId, give, get) {
+  const f = G.players[fromId], t = G.players[toId];
+  if (!f || !t) return "Unknown player.";
+  if (fromId === toId) return "Pick a different player.";
+  if (f.bankrupt || t.bankrupt) return "That player is out of the game.";
+  give = normSide(give); get = normSide(get);
+  if (!give.props.length && !get.props.length && !give.cash && !get.cash && !give.jail && !get.jail)
+    return "Add something to the offer.";
+  for (const i of give.props) {
+    if (!G.props[i] || G.props[i].owner !== fromId) return "You don't own " + SPACES[i].name + ".";
+    if (!tradeable(G, i)) return "Sell the buildings on " + SPACES[i].name + "'s set first.";
+  }
+  for (const i of get.props) {
+    if (!G.props[i] || G.props[i].owner !== toId) return t.name + " doesn't own " + SPACES[i].name + ".";
+    if (!tradeable(G, i)) return "There are buildings on " + SPACES[i].name + "'s set.";
+  }
+  if (f.cash < give.cash) return "You only have $" + f.cash + ".";
+  if (t.cash < get.cash) return t.name + " only has $" + t.cash + ".";
+  if (give.jail > f.jailCards.length) return "You don't have that many jail cards.";
+  if (get.jail > t.jailCards.length) return t.name + " doesn't have that many jail cards.";
+  return null;
+}
+
+function applyTrade(G, fromId, toId, give, get) {
+  give = normSide(give); get = normSide(get);
+  const f = G.players[fromId], t = G.players[toId];
+  for (const i of give.props) G.props[i].owner = toId;
+  for (const i of get.props) G.props[i].owner = fromId;
+  f.cash += get.cash - give.cash;
+  t.cash += give.cash - get.cash;
+  for (let k = 0; k < give.jail; k++) t.jailCards.push(f.jailCards.pop());
+  for (let k = 0; k < get.jail; k++) f.jailCards.push(t.jailCards.pop());
+  const side = (o) => [
+    ...o.props.map(i => SPACES[i].name),
+    o.cash ? "$" + o.cash : null,
+    o.jail ? o.jail + " jail card" + (o.jail > 1 ? "s" : "") : null,
+  ].filter(Boolean).join(", ") || "nothing";
+  log(G, "TRADE: " + f.name + " gives " + side(give) + " to " + t.name + ", and gets " + side(get) + ".");
+}
+
 // --- dispatch ------------------------------------------------------------
 // Actions: {type:"roll"} {type:"payJail"} {type:"useJailCard"}
 //   {type:"buy"} {type:"decline"} {type:"payDebt"} {type:"bankrupt"}
@@ -434,6 +499,16 @@ function dispatch(G, action) {
     if (p.cash < cost) return err("Need $" + cost + ".");
     p.cash -= cost; st.mortgaged = false;
     log(G, p.name + " lifts the mortgage on " + s.name + " for $" + cost + ".");
+    return ok();
+  }
+  // Trades are negotiated in the UI; by the time one reaches the engine both
+  // sides have agreed. Only the player whose turn it is may initiate, and not
+  // while a purchase or debt is still on the table.
+  if (t === "trade") {
+    if (G.pending) return err("Settle the current decision first.");
+    const bad = canTrade(G, p.id, action.to, action.give, action.get);
+    if (bad) return err(bad);
+    applyTrade(G, p.id, action.to, action.give, action.get);
     return ok();
   }
 
@@ -592,7 +667,7 @@ function legalActions(G) {
 const API = {
   newGame, dispatch, legalActions, rentFor, raisable, netWorth,
   ownsGroup, groupSpaces, railCount, utilCount, canBuild, canSellHouse,
-  cur, alive, testDice, SPACES, DATA,
+  tradeable, canTrade, cur, alive, testDice, SPACES, DATA,
   JAIL_POS, JAIL_FINE, GO_SALARY,
 };
 if (typeof module !== "undefined" && module.exports) module.exports = API;

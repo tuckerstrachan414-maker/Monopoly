@@ -42,6 +42,8 @@ const SPACE_ICON = { 5: "🚂", 15: "🚂", 25: "🚂", 35: "🚂", 12: "💡", 
 let G = null;            // current game state (engine object)
 let botTimer = null;
 let flashCard = null;    // last drawn card, shown in board center until next action
+let cardPending = null;  // freshly drawn card awaiting its full-screen reveal
+let tradeState = null;   // in-progress trade the human is building
 let toastTimer = null;
 let lastTurnToasted = -1;
 
@@ -73,6 +75,7 @@ function act(action) {
   if (!r.ok) { toast(r.error); return; }
   const drew = G.log.slice(logLen).some(l => l.startsWith("Chance:") || l.startsWith("Community Chest:"));
   flashCard = drew ? G.lastCard : null;
+  cardPending = drew ? G.lastCard : null;
   save();
   pump();
 }
@@ -81,6 +84,13 @@ function act(action) {
 function pump() {
   clearTimeout(botTimer); botTimer = null;
   render();
+  // A card was just drawn — play the pickup + flip reveal, then carry on.
+  // Pauses the bot loop so a human can read what happened.
+  if (cardPending) {
+    const c = cardPending; cardPending = null;
+    showCardReveal(c, pump);
+    return;
+  }
   if (!G || G.phase === "over") return;
   const p = Game.cur(G);
   if (p.human) {
@@ -96,6 +106,45 @@ function pump() {
     if (!a) { render(); return; }
     act(a);
   }, G.phase === "roll" ? 950 : 550);
+}
+
+// --- card reveal ----------------------------------------------------------
+// Money in (or a jail-free card) reads green; money out or off to jail reads
+// red; the "advance" cards are neutral gold.
+function cardKindClass(kind) {
+  if (kind === "collect" || kind === "collectEach" || kind === "jailfree") return "good";
+  if (kind === "pay" || kind === "payEach" || kind === "repairs" || kind === "jail") return "bad";
+  return "move";
+}
+
+function showCardReveal(card, onDone) {
+  const layer = $("#card-layer");
+  const cls = cardKindClass(card.kind);
+  const label = cls === "good" ? "Reward" : cls === "bad" ? "Penalty" : "Move";
+  const heading = card.deck === "chance" ? "Chance" : "Community Chest";
+  const glyph = card.deck === "chance" ? "?" : "◈";
+  layer.innerHTML =
+    '<div class="reveal-card ' + card.deck + '">' +
+      '<div class="rc-top"><span class="rc-glyph">' + glyph + "</span>" +
+        '<span class="rc-deck">' + heading + "</span></div>" +
+      '<div class="rc-badge ' + cls + '">' + label + "</div>" +
+      '<div class="rc-text">' + esc(card.text) + "</div>" +
+      '<div class="rc-hint">tap to continue</div>' +
+    "</div>";
+  layer.hidden = false;
+  void layer.offsetWidth; // restart the fade if two cards draw back to back
+  layer.classList.add("show");
+  let done = false;
+  const finish = () => {
+    if (done) return; done = true;
+    clearTimeout(timer);
+    layer.removeEventListener("click", finish);
+    layer.classList.remove("show");
+    layer.hidden = true;
+    onDone();
+  };
+  layer.addEventListener("click", finish);
+  const timer = setTimeout(finish, 2600);
 }
 
 // --- setup screen ---------------------------------------------------------
@@ -279,6 +328,12 @@ function actionsHTML() {
         : '<button class="btn btn-big" data-act="endTurn">End turn</button>') +
       '<button class="btn" data-act="assets">' + micon("hammer") + " Assets</button>";
   }
+  // You can deal with other players any time it's your turn and nothing is
+  // pending (before rolling, or while managing after a move).
+  const canDeal = !G.pending && (G.phase === "manage" || (G.phase === "roll" && !p.inJail));
+  if (canDeal && Game.alive(G).length > 1) {
+    h += '<button class="btn" data-act="trade">' + micon("cash") + " Trade</button>";
+  }
   return h;
 }
 
@@ -320,6 +375,7 @@ function render() {
     b.addEventListener("click", () => {
       const t = b.dataset.act;
       if (t === "assets") return openAssets();
+      if (t === "trade") return openTrade();
       if (t === "newgame") { clearSave(); G = null; setupRows = null; renderSetup(); return; }
       act({ type: t });
     }));
@@ -422,6 +478,165 @@ function openAssets() {
       render();     // board behind the modal updates too
     }));
   $("#mclose").addEventListener("click", () => { closeModal(); render(); });
+}
+
+// --- trading ---------------------------------------------------------------
+function tradeableProps(pid) {
+  return Object.keys(G.props).map(Number)
+    .filter(i => G.props[i].owner === pid && Game.tradeable(G, i))
+    .sort((a, b) => a - b);
+}
+function gcolor(i) { return SPACES[i].group ? GROUPS[SPACES[i].group].color : "#7f7f95"; }
+// pull the live give/get objects out of the builder's Sets
+function tradeGive() { return { props: [...tradeState.give.props], cash: tradeState.give.cash, jail: tradeState.give.jail }; }
+function tradeGet() { return { props: [...tradeState.get.props], cash: tradeState.get.cash, jail: tradeState.get.jail }; }
+
+function openTrade() {
+  const me = Game.cur(G);
+  const others = Game.alive(G).filter(q => q.id !== me.id);
+  if (!others.length) { toast("No one left to trade with."); return; }
+  tradeState = {
+    toId: others[0].id,
+    give: { props: new Set(), cash: 0, jail: 0 },
+    get: { props: new Set(), cash: 0, jail: 0 },
+  };
+  renderTrade();
+}
+
+function tradeRow(i, side, on) {
+  return '<button class="trow' + (on ? " on" : "") + '" data-side="' + side + '" data-i="' + i + '">' +
+    '<span class="gdot" style="background:' + gcolor(i) + '"></span>' +
+    '<span class="tnm">' + esc(SPACES[i].name) + "</span>" +
+    (G.props[i].mortgaged ? '<span class="tmort">mtg</span>' : "") + "</button>";
+}
+
+function refreshTradeValidity() {
+  const me = Game.cur(G);
+  const bad = Game.canTrade(G, me.id, tradeState.toId, tradeGive(), tradeGet());
+  const btn = $("#tpropose");
+  if (btn) btn.disabled = !!bad;
+  const msg = $("#modal .tbad, #modal .tok");
+  if (msg) { msg.className = bad ? "tbad" : "tok"; msg.textContent = bad || "Looks fair — send it over."; }
+}
+
+function renderTrade() {
+  const me = Game.cur(G), ts = tradeState;
+  const other = G.players[ts.toId];
+  const others = Game.alive(G).filter(q => q.id !== me.id);
+  const chips = others.length > 1
+    ? '<div class="trade-who">' + others.map(o =>
+        '<button class="whochip' + (o.id === ts.toId ? " on" : "") + '" data-to="' + o.id + '">' +
+        '<span class="color-dot" style="background:' + o.color + '"></span>' + esc(o.name) + "</button>").join("") + "</div>"
+    : "";
+  const mine = tradeableProps(me.id), theirs = tradeableProps(ts.toId);
+  const giveList = mine.length ? mine.map(i => tradeRow(i, "give", ts.give.props.has(i))).join("")
+    : '<p class="tempty">No tradeable property.</p>';
+  const getList = theirs.length ? theirs.map(i => tradeRow(i, "get", ts.get.props.has(i))).join("")
+    : '<p class="tempty">No tradeable property.</p>';
+  const cashRow = (side, max) =>
+    '<div class="tcash"><span>Cash</span>' +
+    '<button class="tstep" data-side="' + side + '" data-d="-50">&minus;</button>' +
+    '<input class="tcashin" data-side="' + side + '" type="number" min="0" max="' + max + '" value="' + ts[side].cash + '">' +
+    '<button class="tstep" data-side="' + side + '" data-d="50">+</button></div>';
+  const jailRow = (side, holder) => holder.jailCards.length
+    ? '<div class="tjail"><span>Jail cards</span>' +
+      '<button class="tstep" data-side="' + side + '" data-j="-1">&minus;</button>' +
+      "<b>" + ts[side].jail + " / " + holder.jailCards.length + "</b>" +
+      '<button class="tstep" data-side="' + side + '" data-j="1">+</button></div>'
+    : "";
+  const bad = Game.canTrade(G, me.id, ts.toId, tradeGive(), tradeGet());
+
+  openModal("<h2>" + micon("cash") + " Trade</h2>" + chips +
+    '<div class="trade-cols">' +
+      '<div class="tcol"><div class="tcol-h" style="color:' + me.color + '">You give</div>' +
+        giveList + cashRow("give", me.cash) + jailRow("give", me) + "</div>" +
+      '<div class="tcol"><div class="tcol-h" style="color:' + other.color + '">' + esc(other.name) + " gives</div>" +
+        getList + cashRow("get", other.cash) + jailRow("get", other) + "</div>" +
+    "</div>" +
+    (bad ? '<p class="tbad">' + esc(bad) + "</p>" : '<p class="tok">Looks fair — send it over.</p>') +
+    '<div class="modal-actions">' +
+      '<button class="btn btn-go" id="tpropose"' + (bad ? " disabled" : "") + ">Propose</button>" +
+      '<button class="btn" id="tcancel">Cancel</button></div>');
+
+  $("#modal").querySelectorAll(".whochip").forEach(b => b.addEventListener("click", () => {
+    ts.toId = +b.dataset.to; ts.get = { props: new Set(), cash: 0, jail: 0 }; renderTrade();
+  }));
+  $("#modal").querySelectorAll(".trow").forEach(b => b.addEventListener("click", () => {
+    const set = ts[b.dataset.side].props, i = +b.dataset.i;
+    set.has(i) ? set.delete(i) : set.add(i); renderTrade();
+  }));
+  $("#modal").querySelectorAll(".tcashin").forEach(inp => inp.addEventListener("input", () => {
+    const side = inp.dataset.side, max = side === "give" ? me.cash : other.cash;
+    ts[side].cash = Math.max(0, Math.min(max, parseInt(inp.value || "0", 10) || 0));
+    refreshTradeValidity(); // avoid a full re-render so the field keeps focus
+  }));
+  $("#modal").querySelectorAll(".tstep").forEach(b => b.addEventListener("click", () => {
+    const side = b.dataset.side;
+    if (b.dataset.d) {
+      const max = side === "give" ? me.cash : other.cash;
+      ts[side].cash = Math.max(0, Math.min(max, ts[side].cash + (+b.dataset.d)));
+    } else {
+      const max = side === "give" ? me.jailCards.length : other.jailCards.length;
+      ts[side].jail = Math.max(0, Math.min(max, ts[side].jail + (+b.dataset.j)));
+    }
+    renderTrade();
+  }));
+  $("#tcancel").addEventListener("click", () => { tradeState = null; closeModal(); });
+  $("#tpropose").addEventListener("click", proposeTrade);
+}
+
+function proposeTrade() {
+  const me = Game.cur(G), to = G.players[tradeState.toId];
+  const give = tradeGive(), get = tradeGet();
+  const bad = Game.canTrade(G, me.id, to.id, give, get);
+  if (bad) { toast(bad); return; }
+  if (to.human) { tradeHandoff(me, to, give, get); return; }
+  const accepted = AI.evalTrade(G, to.id, { from: me.id, to: to.id, give, get });
+  openModal("<h2>" + esc(to.name) + " is considering&hellip;</h2><p class=\"tconsider\">Weighing your offer.</p>");
+  setTimeout(() => resolveTrade(accepted, me, to, give, get), 950);
+}
+
+function tradeSideHTML(o) {
+  const items = [
+    ...o.props.map(i => '<span class="titem"><span class="gdot" style="background:' + gcolor(i) + '"></span>' + esc(SPACES[i].name) + "</span>"),
+    o.cash ? '<span class="titem">$' + o.cash + "</span>" : "",
+    o.jail ? '<span class="titem">' + o.jail + " jail card" + (o.jail > 1 ? "s" : "") + "</span>" : "",
+  ].filter(Boolean).join("");
+  return items || '<span class="titem tempty">nothing</span>';
+}
+
+function tradeHandoff(me, to, give, get) {
+  openModal("<h2>Pass the phone</h2>" +
+    "<p>Hand the phone to <strong>" + esc(to.name) + "</strong> to weigh " + esc(me.name) + "'s offer.</p>" +
+    '<div class="modal-actions">' +
+      '<button class="btn btn-go" id="tready">I\'m ' + esc(to.name) + "</button>" +
+      '<button class="btn" id="tback">Back</button></div>');
+  $("#tready").addEventListener("click", () => tradeReview(me, to, give, get));
+  $("#tback").addEventListener("click", renderTrade);
+}
+
+function tradeReview(me, to, give, get) {
+  openModal("<h2>Offer for " + esc(to.name) + "</h2>" +
+    '<div class="treview"><div class="trv-h">You receive</div><div class="trv-items">' + tradeSideHTML(give) + "</div>" +
+    '<div class="trv-h">You give up</div><div class="trv-items">' + tradeSideHTML(get) + "</div></div>" +
+    '<div class="modal-actions">' +
+      '<button class="btn btn-go" id="taccept">Accept</button>' +
+      '<button class="btn btn-warn" id="tdecline">Decline</button></div>');
+  $("#taccept").addEventListener("click", () => resolveTrade(true, me, to, give, get));
+  $("#tdecline").addEventListener("click", () => resolveTrade(false, me, to, give, get));
+}
+
+function resolveTrade(accepted, me, to, give, get) {
+  tradeState = null;
+  if (accepted) {
+    const r = Game.dispatch(G, { type: "trade", to: to.id, give, get });
+    closeModal(); render();
+    toast(r.ok ? to.name + " accepted the trade!" : r.error);
+    if (r.ok) save();
+  } else {
+    closeModal(); render();
+    toast(to.name + " declined the offer.");
+  }
 }
 
 $("#menu-btn").addEventListener("click", () => {
