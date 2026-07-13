@@ -42,7 +42,9 @@ function newGame(defs, seed) {
     v: 1,
     rng: (seed === undefined ? (Date.now() & 0x7fffffff) : seed) | 0,
     players: defs.map((d, i) => ({
-      id: i, name: d.name, color: d.color, human: !!d.human,
+      id: i, name: d.name, color: d.color,
+      piece: d.piece || "car", tint: d.tint || "gold",
+      human: !!d.human,
       cash: START_CASH, pos: 0, inJail: false, jailTurns: 0,
       jailCards: [], bankrupt: false,
     })),
