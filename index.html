@@ -9,6 +9,17 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<svg id="metaldefs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="m-gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f6dd93"/><stop offset="0.5" stop-color="#d7a93a"/><stop offset="1" stop-color="#9c7420"/>
+  </linearGradient>
+  <linearGradient id="m-silver" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f2f5fa"/><stop offset="0.5" stop-color="#c2c8d2"/><stop offset="1" stop-color="#848b95"/>
+  </linearGradient>
+  <linearGradient id="m-bronze" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#e6ac70"/><stop offset="0.5" stop-color="#bb7a3c"/><stop offset="1" stop-color="#7c4a1e"/>
+  </linearGradient>
+</defs></svg>
 <div id="app">
   <header id="topbar">
     <h1 id="logo">MONO<span>POLY</span><small>after hours</small></h1>
@@ -17,6 +28,7 @@
   <main id="screen"><!-- rendered by ui.js --></main>
 </div>
 <div id="modal-wrap" hidden><div id="modal" class="wobble"></div></div>
+<div id="card-layer" hidden></div>
 <div id="toast" hidden></div>
 <script src="board-data.js"></script>
 <script src="game.js"></script>

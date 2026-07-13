@@ -301,6 +301,172 @@ body::before {
 
 .winner-title { font-size: 30px; font-style: italic; color: var(--gold); text-shadow: 0 0 24px rgba(217,180,92,0.35); }
 
+/* ------- card reveal (pickup + flip when you draw a card) ------- */
+#card-layer {
+  position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center;
+  padding: 24px; perspective: 1000px; cursor: pointer;
+  background: rgba(4,8,6,0); transition: background 0.3s ease;
+}
+#card-layer[hidden] { display: none; }
+#card-layer.show { background: rgba(4,8,6,0.76); backdrop-filter: blur(2px); }
+.reveal-card {
+  width: min(80vw, 300px); border-radius: 16px; padding: 22px 20px 18px; text-align: center;
+  color: #fff; transform-origin: 50% 100%;
+  box-shadow: 0 26px 60px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.35);
+  animation: cardpickup 0.72s cubic-bezier(0.2, 0.9, 0.25, 1.04) both;
+}
+.reveal-card.chance { background: linear-gradient(160deg, #f4ad57, #d97a1e 72%); border: 2px solid #ffcf8f; }
+.reveal-card.chest  { background: linear-gradient(160deg, #4670d2, #233f86 72%); border: 2px solid #8fa6ee; }
+@keyframes cardpickup {
+  0%   { transform: translateY(72px) scale(0.34) rotateX(-85deg); opacity: 0; }
+  40%  { opacity: 1; }
+  70%  { transform: translateY(-8px) scale(1.06) rotateX(10deg); opacity: 1; }
+  100% { transform: translateY(0) scale(1) rotateX(0deg); opacity: 1; }
+}
+.rc-top { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 12px; }
+.rc-glyph { font-family: Georgia, serif; font-size: 40px; line-height: 1; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.35); }
+.reveal-card.chance .rc-glyph { font-style: italic; }
+.reveal-card.chest .rc-glyph { color: var(--gold-hi); }
+.rc-deck { font-size: 12px; letter-spacing: 0.26em; text-transform: uppercase; opacity: 0.92; }
+.rc-badge {
+  display: inline-block; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 700;
+  padding: 4px 14px; border-radius: 999px; margin-bottom: 12px; color: #12160f;
+}
+.rc-badge.good { background: linear-gradient(180deg, #7ee49a, #4bbf74); }
+.rc-badge.bad  { background: linear-gradient(180deg, #f0837f, #d6524d); color: #fff; }
+.rc-badge.move { background: linear-gradient(180deg, var(--gold-hi), var(--gold)); }
+.rc-text {
+  font-size: 19px; line-height: 1.35; font-style: italic; text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25); border-radius: 10px; padding: 14px;
+}
+.rc-hint { margin-top: 14px; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.72; }
+
+/* ------- trade builder ------- */
+.trade-who { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 20px 8px; }
+.whochip {
+  display: flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; cursor: pointer; color: #2c2820;
+  padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.2); background: rgba(0,0,0,0.03);
+}
+.whochip.on { border-color: var(--gold-deep); background: rgba(217,180,92,0.18); font-weight: 700; }
+.whochip .color-dot { width: 12px; height: 12px; border: none; box-shadow: none; }
+.trade-cols { display: flex; gap: 10px; padding: 4px 16px; }
+.tcol { flex: 1; min-width: 0; }
+.tcol-h { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; margin-bottom: 8px; }
+.trow {
+  display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; font: inherit; font-size: 14px;
+  cursor: pointer; padding: 7px 9px; margin-bottom: 5px; border-radius: 9px; color: #2c2820;
+  border: 1px solid rgba(0,0,0,0.14); background: rgba(0,0,0,0.02);
+}
+.trow.on { border-color: var(--gold-deep); background: rgba(217,180,92,0.2); box-shadow: inset 0 0 0 1px var(--gold-deep); }
+.trow .gdot { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.25); flex: none; }
+.trow .tnm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trow .tmort { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #a0603a; flex: none; }
+.tempty { font-size: 13px; color: #6b6350; font-style: italic; padding: 6px 2px; }
+.tcash, .tjail { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: #2c2820; }
+.tcash > span, .tjail > span { flex: 1; }
+.tstep {
+  width: 28px; height: 28px; font: inherit; font-size: 18px; line-height: 1; cursor: pointer; flex: none;
+  border-radius: 8px; border: 1px solid rgba(0,0,0,0.2); background: rgba(0,0,0,0.04); color: #2c2820;
+}
+.tcashin {
+  width: 62px; font: inherit; font-size: 15px; text-align: right; padding: 4px 6px;
+  border: 1px solid rgba(0,0,0,0.2); border-radius: 8px; background: #fff; color: #2c2820;
+}
+.tbad { color: #b0402f !important; font-style: italic; font-size: 14px; text-align: center; }
+.tok { color: #3f7d4f !important; font-style: italic; font-size: 14px; text-align: center; }
+.tconsider { text-align: center; font-style: italic; }
+.treview { padding: 0 20px; }
+.trv-h { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; color: #6b6350; margin: 12px 0 6px; }
+.trv-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.titem {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 14px; padding: 6px 10px; border-radius: 8px;
+  background: rgba(0,0,0,0.04); border: 1px solid rgba(0,0,0,0.12); color: #2c2820;
+}
+.titem .gdot { width: 11px; height: 11px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.25); }
+.titem.tempty { font-style: italic; color: #6b6350; }
+
+/* ------- player pieces (metal tokens) & board motion ------- */
+.piece { display: block; width: 100%; height: 100%; overflow: visible; }
+.tok {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; position: relative;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 32%, rgba(255,255,255,0.16), rgba(0,0,0,0.42));
+  box-shadow: 0 0 0 1.6px var(--pc, var(--gold-dim)), 0 1px 3px rgba(0,0,0,0.6);
+}
+.tok .piece { width: 78%; height: 78%; }
+.tok.glow { box-shadow: 0 0 0 1.6px var(--pc), 0 0 10px var(--pc); }
+.cell .toks { position: absolute; bottom: 4px; left: 3px; display: flex; flex-wrap: wrap; gap: 2px; max-width: 92%; z-index: 3; }
+.cell .toks .tok { width: 17px; height: 17px; }
+#turnbar .turn-emblem { width: 30px; height: 30px; }
+.pstrip .strip-emblem { width: 20px; height: 20px; }
+
+/* the travelling piece slides square to square around the board */
+.traveler {
+  position: absolute; width: 26px; height: 26px; z-index: 6; transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: radial-gradient(circle at 50% 32%, rgba(255,255,255,0.18), rgba(0,0,0,0.45));
+  box-shadow: 0 0 0 1.8px var(--pc), 0 4px 10px rgba(0,0,0,0.7);
+  transition: left 0.14s linear, top 0.14s linear;
+}
+.traveler .piece { width: 21px; height: 21px; }
+.traveler.land { animation: travland 0.19s ease; }
+@keyframes travland {
+  0%   { transform: translate(-50%, -50%) scale(1.28); }
+  60%  { transform: translate(-50%, -50%) scale(0.92); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+
+/* dice tumble before the number settles */
+#center .dice.rolling .die { animation: dieshake 0.16s linear infinite; }
+@keyframes dieshake {
+  0%   { transform: translateY(0) rotate(-9deg); }
+  50%  { transform: translateY(-3px) rotate(9deg); }
+  100% { transform: translateY(0) rotate(-9deg); }
+}
+#center .die.settle { animation: diesettle 0.26s cubic-bezier(0.3, 1.4, 0.5, 1); }
+@keyframes diesettle { 0% { transform: scale(1.4); } 60% { transform: scale(0.9); } 100% { transform: scale(1); } }
+
+/* HUD toggle controls (show/hide pieces, fast mode) */
+#turnbar .ctl {
+  width: 34px; height: 34px; flex: none; margin-left: 4px; cursor: pointer; color: var(--ink-2);
+  border: 1px solid var(--gold-line); border-radius: 9px; background: rgba(255,255,255,0.03);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+#turnbar .ctl .ic { width: 18px; height: 18px; vertical-align: 0; }
+#turnbar .ctl.on { color: #23180a; background: linear-gradient(180deg, var(--gold-hi), var(--gold)); border-color: var(--gold-deep); }
+#turnbar .ctl:active { transform: translateY(1px); }
+
+/* setup: piece chooser button + its ownership-colour pip */
+.piece-btn {
+  position: relative; width: 44px; height: 44px; flex: none; padding: 5px; cursor: pointer;
+  border-radius: 11px; border: 1px solid var(--gold-line); background: rgba(255,255,255,0.03);
+  display: flex; align-items: center; justify-content: center;
+}
+.piece-btn:active { transform: translateY(1px); }
+.piece-btn .tok-ring {
+  position: absolute; right: 3px; bottom: 3px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--pc); box-shadow: 0 0 0 1.5px rgba(0,0,0,0.45);
+}
+
+/* piece picker modal — dark tiles so the metals pop on cream */
+.pp-hint { text-align: center; font-size: 13px; color: #6b6350 !important; font-style: italic; }
+.pp-grid { display: flex; flex-direction: column; gap: 8px; padding: 6px 18px; }
+.pp-row { display: flex; align-items: center; gap: 10px; }
+.pp-name { width: 74px; flex: none; font-size: 15px; color: #2c2820; }
+.pp-tints { display: flex; gap: 8px; }
+.pp-opt {
+  width: 48px; height: 48px; flex: none; padding: 5px; cursor: pointer; border-radius: 11px;
+  border: 1px solid rgba(0,0,0,0.28); background: #16271f;
+  display: flex; align-items: center; justify-content: center;
+}
+.pp-opt.on { border-color: var(--gold-deep); box-shadow: inset 0 0 0 2px var(--gold-deep); background: #22402f; }
+.pp-opt.taken { opacity: 0.28; cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  .traveler { transition: none; }
+  .traveler.land, #center .dice.rolling .die, #center .die.settle, .reveal-card { animation: none !important; }
+}
+
 @media (max-width: 380px) {
   body { font-size: 16px; }
   .cell .price { display: none; }

@@ -25,6 +25,8 @@ const M_ICON = {
   gem:   '<path d="M7.5 4.5 L16.6 4.4 L20.2 9.3 L12 20 L3.8 9.5 Z"/><path d="M3.9 9.4 L20.1 9.2 M8.5 9.4 L12 19.8 L15.6 9.3"/><path d="M7.6 4.6 L8.6 9.4 M16.5 4.5 L15.5 9.3"/>',
   hammer:'<path d="M13.5 3.6 C15.9 3.5 17.9 4.9 18.8 7 L16.4 9.4 L11.3 4.9 C11.9 4.1 12.7 3.7 13.5 3.6 Z"/><path d="M13.9 7.2 L4.5 17.5 C3.9 18.2 4 19.2 4.7 19.8 C5.4 20.4 6.4 20.3 7 19.6 L15.5 8.6"/>',
   flag:  '<path d="M6 3.5 L6.2 20.6"/><path d="M6.2 4.5 C9.5 3 12.5 6.3 16 4.6 L17.8 4 L17.7 11.9 C14.3 13.6 11.3 10.3 6.4 12.4"/>',
+  eye:   '<path d="M2.6 12 C5 7.6 8.8 5.6 12 5.6 C15.2 5.6 19 7.6 21.4 12 C19 16.4 15.2 18.4 12 18.4 C8.8 18.4 5 16.4 2.6 12 Z"/><circle cx="12" cy="12" r="3"/>',
+  fast:  '<path d="M13 3 L5 13 H10.5 L8.5 21 L19 10 H12.5 Z"/>',
 };
 function micon(name, cls) {
   return '<svg class="ic' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (M_ICON[name] || "") + "</svg>";
@@ -39,11 +41,72 @@ const GROUP_ICON = {
 // rails / utilities / taxes by space index
 const SPACE_ICON = { 5: "🚂", 15: "🚂", 25: "🚂", 35: "🚂", 12: "💡", 28: "🚰", 4: "💸", 38: "🎩" };
 
+// --- player pieces: a filled metal silhouette, tinted gold/silver/bronze via
+// the shared gradient defs in index.html. "add a piece = one entry here + a row
+// in board-data? no — pieces are pure chrome, they live entirely in the UI."
+const PIECES = [
+  { id: "crown", name: "Crown" },
+  { id: "vault", name: "Vault" },
+  { id: "car", name: "Roadster" },
+  { id: "hat", name: "Top Hat" },
+  { id: "ring", name: "Ring" },
+];
+const TINTS = [
+  { id: "gold", name: "Gold" },
+  { id: "silver", name: "Silver" },
+  { id: "bronze", name: "Bronze" },
+];
+const OUT = 'stroke="rgba(0,0,0,.36)" stroke-width="1" stroke-linejoin="round"';
+const PIECE_PATHS = {
+  crown: (g) =>
+    '<path d="M3.2 16.4 L2.2 6.8 L7.6 11 L12 4.8 L16.4 11 L21.8 6.8 L20.8 16.4 Z" fill="' + g + '" ' + OUT + '/>' +
+    '<rect x="3.5" y="16" width="17" height="3.4" rx="1.1" fill="' + g + '" ' + OUT + '/>',
+  vault: (g) =>
+    '<rect x="3.6" y="4.8" width="16.8" height="14.4" rx="2.2" fill="' + g + '" ' + OUT + '/>' +
+    '<circle cx="10.6" cy="12" r="3.3" fill="none" stroke="rgba(0,0,0,.42)" stroke-width="1.3"/>' +
+    '<path d="M10.6 12 L10.6 9.2 M10.6 12 L12.9 13.4" stroke="rgba(0,0,0,.42)" stroke-width="1.1" stroke-linecap="round"/>' +
+    '<path d="M16.4 10.2 L16.4 13.8" stroke="rgba(0,0,0,.32)" stroke-width="1.4" stroke-linecap="round"/>',
+  car: (g) =>
+    '<path d="M2.3 15 L4 10.2 C4.2 9.6 4.7 9.2 5.3 9.2 L8.6 9.2 L10.7 6.6 C11 6.2 11.4 6 11.9 6 L15 6 C15.6 6 16.1 6.3 16.4 6.8 L18.6 10.3 L20.9 11.2 C21.5 11.4 21.9 12 21.9 12.6 L21.9 15 Z" fill="' + g + '" ' + OUT + '/>' +
+    '<circle cx="7.3" cy="16" r="2.1" fill="#20140a" stroke="' + g + '" stroke-width="1"/>' +
+    '<circle cx="16.6" cy="16" r="2.1" fill="#20140a" stroke="' + g + '" stroke-width="1"/>',
+  hat: (g) =>
+    '<ellipse cx="12" cy="17.3" rx="9" ry="2.4" fill="' + g + '" ' + OUT + '/>' +
+    '<path d="M7.7 17 L8.5 5.6 C8.55 5.1 8.95 4.7 9.45 4.7 L14.55 4.7 C15.05 4.7 15.45 5.1 15.5 5.6 L16.3 17 Z" fill="' + g + '" ' + OUT + '/>' +
+    '<path d="M8.2 12 L15.8 12" stroke="rgba(0,0,0,.3)" stroke-width="1.7"/>',
+  ring: (g) =>
+    '<circle cx="12" cy="14.6" r="5.2" fill="none" stroke="' + g + '" stroke-width="2.6"/>' +
+    '<circle cx="12" cy="14.6" r="5.2" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="0.8"/>' +
+    '<path d="M12 2.8 L15.3 6.3 L12 9.8 L8.7 6.3 Z" fill="' + g + '" ' + OUT + '/>',
+};
+function pieceSVG(piece, tint, cls) {
+  const g = "url(#m-" + (TINTS.some(t => t.id === tint) ? tint : "gold") + ")";
+  const draw = PIECE_PATHS[piece] || PIECE_PATHS.car;
+  return '<svg class="piece' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + draw(g) + "</svg>";
+}
+function comboUsed(rows, piece, tint, exceptI) {
+  return rows.some((r, idx) => idx !== exceptI && r.piece === piece && r.tint === tint);
+}
+function freeCombo(rows) {
+  for (const t of TINTS) for (const p of PIECES) if (!comboUsed(rows, p.id, t.id, -1)) return { piece: p.id, tint: t.id };
+  return { piece: "car", tint: "gold" };
+}
+function loadPref(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : v === "1"; } catch (e) { return def; } }
+function savePref(k, on) { try { localStorage.setItem(k, on ? "1" : "0"); } catch (e) {} }
+const prefersReduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 let G = null;            // current game state (engine object)
 let botTimer = null;
 let flashCard = null;    // last drawn card, shown in board center until next action
+let cardPending = null;  // freshly drawn card awaiting its full-screen reveal
+let tradeState = null;   // in-progress trade the human is building
 let toastTimer = null;
 let lastTurnToasted = -1;
+let fastMode = loadPref("monopoly-fast", prefersReduced); // skip dice/slide animations
+let hideTokens = false;  // glance-under toggle: hide pieces to read the board
+let animating = false;   // an animation is mid-flight; ignore fresh actions
+let animSuppressPid = null; // omit this player's static token (it's the traveller)
+let animDiceRolling = false; // dice are mid-tumble
 
 const $ = (s) => document.querySelector(s);
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -68,12 +131,23 @@ function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
 
 // --- actions -------------------------------------------------------------
 function act(action) {
+  if (animating) return; // don't let a click land mid-animation
+  const fromPos = Game.cur(G).pos;
+  const moverId = Game.cur(G).id;
   const logLen = G.log.length;
   const r = Game.dispatch(G, action);
   if (!r.ok) { toast(r.error); return; }
-  const drew = G.log.slice(logLen).some(l => l.startsWith("Chance:") || l.startsWith("Community Chest:"));
+  const newLogs = G.log.slice(logLen);
+  const drew = newLogs.some(l => l.startsWith("Chance:") || l.startsWith("Community Chest:"));
   flashCard = drew ? G.lastCard : null;
+  cardPending = drew ? G.lastCard : null;
   save();
+  // Roll actions get the dice tumble + travelling-piece slide (unless fast mode).
+  if (!fastMode && action.type === "roll" && G.dice && newLogs.some(l => l.includes(" rolls "))) {
+    const walked = newLogs.some(l => l.includes(" and moves to "));
+    animateTurn(moverId, fromPos, G.dice, walked).then(pump);
+    return;
+  }
   pump();
 }
 
@@ -81,6 +155,13 @@ function act(action) {
 function pump() {
   clearTimeout(botTimer); botTimer = null;
   render();
+  // A card was just drawn — play the pickup + flip reveal, then carry on.
+  // Pauses the bot loop so a human can read what happened.
+  if (cardPending) {
+    const c = cardPending; cardPending = null;
+    showCardReveal(c, pump);
+    return;
+  }
   if (!G || G.phase === "over") return;
   const p = Game.cur(G);
   if (p.human) {
@@ -98,22 +179,141 @@ function pump() {
   }, G.phase === "roll" ? 950 : 550);
 }
 
+// --- card reveal ----------------------------------------------------------
+// Money in (or a jail-free card) reads green; money out or off to jail reads
+// red; the "advance" cards are neutral gold.
+function cardKindClass(kind) {
+  if (kind === "collect" || kind === "collectEach" || kind === "jailfree") return "good";
+  if (kind === "pay" || kind === "payEach" || kind === "repairs" || kind === "jail") return "bad";
+  return "move";
+}
+
+function showCardReveal(card, onDone) {
+  const layer = $("#card-layer");
+  const cls = cardKindClass(card.kind);
+  const label = cls === "good" ? "Reward" : cls === "bad" ? "Penalty" : "Move";
+  const heading = card.deck === "chance" ? "Chance" : "Community Chest";
+  const glyph = card.deck === "chance" ? "?" : "◈";
+  layer.innerHTML =
+    '<div class="reveal-card ' + card.deck + '">' +
+      '<div class="rc-top"><span class="rc-glyph">' + glyph + "</span>" +
+        '<span class="rc-deck">' + heading + "</span></div>" +
+      '<div class="rc-badge ' + cls + '">' + label + "</div>" +
+      '<div class="rc-text">' + esc(card.text) + "</div>" +
+      '<div class="rc-hint">tap to continue</div>' +
+    "</div>";
+  layer.hidden = false;
+  void layer.offsetWidth; // restart the fade if two cards draw back to back
+  layer.classList.add("show");
+  let done = false;
+  const finish = () => {
+    if (done) return; done = true;
+    clearTimeout(timer);
+    layer.removeEventListener("click", finish);
+    layer.classList.remove("show");
+    layer.hidden = true;
+    onDone();
+  };
+  layer.addEventListener("click", finish);
+  const timer = setTimeout(finish, 2600);
+}
+
+// --- dice tumble + travelling piece ---------------------------------------
+function cellCenter(i) {
+  const [r, c] = posOf(i);
+  return { x: (c - 0.5) / 11 * 100, y: (r - 0.5) / 11 * 100 };
+}
+
+function tumbleDice(dice, onDone) {
+  const dieEls = document.querySelectorAll("#center .die");
+  if (dieEls.length < 2) { onDone(); return; }
+  let n = 0;
+  const iv = setInterval(() => {
+    dieEls[0].textContent = 1 + Math.floor(Math.random() * 6);
+    dieEls[1].textContent = 1 + Math.floor(Math.random() * 6);
+    if (++n >= 8) {
+      clearInterval(iv);
+      dieEls[0].textContent = dice[0]; dieEls[1].textContent = dice[1];
+      dieEls[0].classList.add("settle"); dieEls[1].classList.add("settle");
+      setTimeout(onDone, 240);
+    }
+  }, 70);
+}
+
+// Walk the piece from `fromPos` to its final square. A normal roll steps around
+// the track square by square (so it rounds corners); a card teleport or a jail
+// send just slides straight there.
+function walkToken(pid, fromPos, dice, walked, onDone) {
+  const p = G.players[pid], finalPos = p.pos;
+  const total = dice ? dice[0] + dice[1] : 0;
+  const rolledDest = (fromPos + total) % 40;
+  const path = [];
+  if (walked && total > 0) {
+    for (let k = 1; k <= total; k++) path.push((fromPos + k) % 40);
+    if (finalPos !== rolledDest) path.push(finalPos);
+  } else if (finalPos !== fromPos) {
+    path.push(finalPos);
+  }
+  if (!path.length) { onDone(); return; }
+  const board = $("#board");
+  const trav = document.createElement("div");
+  trav.className = "traveler";
+  trav.style.setProperty("--pc", p.color);
+  trav.innerHTML = pieceSVG(p.piece, p.tint);
+  const c0 = cellCenter(fromPos);
+  trav.style.left = c0.x + "%"; trav.style.top = c0.y + "%";
+  board.appendChild(trav);
+  void trav.offsetWidth; // commit start position before transitioning
+  const stepMs = path.length > 8 ? 110 : 150;
+  let k = 0;
+  (function step() {
+    if (k >= path.length) {
+      trav.classList.add("land");
+      setTimeout(() => { trav.remove(); onDone(); }, 190);
+      return;
+    }
+    const c = cellCenter(path[k]);
+    trav.style.left = c.x + "%"; trav.style.top = c.y + "%";
+    k++;
+    setTimeout(step, stepMs);
+  })();
+}
+
+function animateTurn(moverId, fromPos, dice, walked) {
+  return new Promise(resolve => {
+    animating = true;
+    animDiceRolling = !!dice;
+    animSuppressPid = moverId; // hide the static token; the traveller stands in
+    render();
+    const afterDice = () => {
+      animDiceRolling = false;
+      render(); // dice settled; mover still suppressed while it travels
+      const done = () => { animSuppressPid = null; animDiceRolling = false; animating = false; resolve(); };
+      if (G.players[moverId].pos === fromPos) { done(); return; }
+      walkToken(moverId, fromPos, dice, walked, done);
+    };
+    if (dice) tumbleDice(dice, afterDice); else afterDice();
+  });
+}
+
 // --- setup screen ---------------------------------------------------------
 let setupRows = null;
 function defaultRows() {
-  return [
-    { name: "You", human: true },
-    { name: BOT_NAMES[0], human: false },
-    { name: BOT_NAMES[1], human: false },
-    { name: BOT_NAMES[2], human: false },
-  ];
+  const rows = [];
+  const seed = [["You", true], [BOT_NAMES[0], false], [BOT_NAMES[1], false], [BOT_NAMES[2], false]];
+  for (const [name, human] of seed) {
+    const c = freeCombo(rows);
+    rows.push({ name, human, piece: c.piece, tint: c.tint });
+  }
+  return rows;
 }
 function renderSetup() {
   if (!setupRows) setupRows = defaultRows();
   $("#menu-btn").hidden = true;
   const rows = setupRows.map((r, i) =>
     '<div class="setup-row wobble-sm">' +
-      '<span class="color-dot" style="background:' + PLAYER_COLORS[i] + '"></span>' +
+      '<button class="piece-btn" data-i="' + i + '" title="Choose piece">' + pieceSVG(r.piece, r.tint) +
+        '<span class="tok-ring" style="--pc:' + PLAYER_COLORS[i] + '"></span></button>' +
       '<input data-i="' + i + '" value="' + esc(r.name) + '" maxlength="12">' +
       '<button class="btn btn-sm tog" data-i="' + i + '">' + (r.human ? "Human" : "Bot") + "</button>" +
       (setupRows.length > 2 ? '<button class="btn btn-sm rm" data-i="' + i + '">remove</button>' : "") +
@@ -137,9 +337,12 @@ function renderSetup() {
     }));
   $("#screen").querySelectorAll(".rm").forEach(b =>
     b.addEventListener("click", () => { setupRows.splice(+b.dataset.i, 1); renderSetup(); }));
+  $("#screen").querySelectorAll(".piece-btn").forEach(b =>
+    b.addEventListener("click", () => openPiecePicker(+b.dataset.i)));
   const add = $("#addrow");
   if (add) add.addEventListener("click", () => {
-    setupRows.push({ name: "Player " + (setupRows.length + 1), human: true });
+    const c = freeCombo(setupRows);
+    setupRows.push({ name: "Player " + (setupRows.length + 1), human: true, piece: c.piece, tint: c.tint });
     renderSetup();
   });
   $("#start").addEventListener("click", () => {
@@ -147,6 +350,8 @@ function renderSetup() {
       name: r.name.trim() || "Player " + (i + 1),
       human: r.human,
       color: PLAYER_COLORS[i],
+      piece: r.piece || "car",
+      tint: r.tint || "gold",
     }));
     if (!defs.some(d => d.human) && !confirm("All bots? You'll just be watching. Start anyway?")) return;
     G = Game.newGame(defs);
@@ -154,6 +359,30 @@ function renderSetup() {
     save();
     pump();
   });
+}
+
+// Pick one of the five pieces in one of three metal tints. Combos already
+// taken by another player are shown greyed out so every token stays unique.
+function openPiecePicker(i) {
+  const cur = setupRows[i];
+  const grid = PIECES.map(p =>
+    '<div class="pp-row"><span class="pp-name">' + p.name + "</span>" +
+    '<div class="pp-tints">' + TINTS.map(t => {
+      const taken = comboUsed(setupRows, p.id, t.id, i);
+      const on = cur.piece === p.id && cur.tint === t.id;
+      return '<button class="pp-opt' + (on ? " on" : "") + (taken ? " taken" : "") + '"' +
+        (taken ? " disabled" : "") + ' data-p="' + p.id + '" data-t="' + t.id + '" title="' + t.name + " " + p.name + '">' +
+        pieceSVG(p.id, t.id) + "</button>";
+    }).join("") + "</div></div>").join("");
+  openModal("<h2>Pick your piece</h2>" +
+    '<p class="pp-hint">Five tokens, three finishes &mdash; gold, silver, bronze.</p>' +
+    '<div class="pp-grid">' + grid + "</div>" +
+    '<div class="modal-actions"><button class="btn" id="ppclose">Done</button></div>');
+  $("#modal").querySelectorAll(".pp-opt").forEach(b => b.addEventListener("click", () => {
+    setupRows[i].piece = b.dataset.p; setupRows[i].tint = b.dataset.t;
+    closeModal(); renderSetup();
+  }));
+  $("#ppclose").addEventListener("click", () => { closeModal(); renderSetup(); });
 }
 
 function renderResume(saved) {
@@ -204,9 +433,12 @@ function cellHTML(i) {
   if (st && st.houses > 0) {
     inner += '<div class="pips">' + (st.houses === 5 ? '<i class="hotel"></i>' : "<i></i>".repeat(st.houses)) + "</div>";
   }
-  const toks = G.players.filter(p => !p.bankrupt && p.pos === i);
-  if (toks.length) {
-    inner += '<div class="toks">' + toks.map(p => '<b style="background:' + p.color + '"></b>').join("") + "</div>";
+  if (!hideTokens) {
+    const toks = G.players.filter(p => !p.bankrupt && p.pos === i && p.id !== animSuppressPid);
+    if (toks.length) {
+      inner += '<div class="toks">' + toks.map(p =>
+        '<span class="tok" style="--pc:' + p.color + '">' + pieceSVG(p.piece, p.tint) + "</span>").join("") + "</div>";
+    }
   }
   if (st && st.owner !== -1) {
     inner += '<div class="ownerbar" style="background:' + G.players[st.owner].color + '"></div>';
@@ -235,7 +467,7 @@ function centerHTML() {
   const whose = p.name.toLowerCase() === "you" ? "Your turn" : p.name + "'s turn";
   let h = '<div class="brandline"><span class="brand">After Hours</span><span class="brandsub">Private Club</span></div>' +
     '<div class="whose">' + esc(whose) + "</div>";
-  if (G.dice) h += '<div class="dice"><span class="die">' + G.dice[0] + '</span><span class="die">' + G.dice[1] + "</span></div>";
+  if (G.dice) h += '<div class="dice' + (animDiceRolling ? " rolling" : "") + '"><span class="die">' + G.dice[0] + '</span><span class="die">' + G.dice[1] + "</span></div>";
   if (flashCard) {
     h += '<div class="cardflash reveal"><span class="cardkind">' +
       (flashCard.deck === "chance" ? "? Chance" : "◈ Community Chest") +
@@ -279,6 +511,12 @@ function actionsHTML() {
         : '<button class="btn btn-big" data-act="endTurn">End turn</button>') +
       '<button class="btn" data-act="assets">' + micon("hammer") + " Assets</button>";
   }
+  // You can deal with other players any time it's your turn and nothing is
+  // pending (before rolling, or while managing after a move).
+  const canDeal = !G.pending && (G.phase === "manage" || (G.phase === "roll" && !p.inJail));
+  if (canDeal && Game.alive(G).length > 1) {
+    h += '<button class="btn" data-act="trade">' + micon("cash") + " Trade</button>";
+  }
   return h;
 }
 
@@ -290,16 +528,18 @@ function render() {
   const p = Game.cur(G);
   const strips = G.players.map(q =>
     '<span class="pstrip' + (q.bankrupt ? " dead" : "") + (q.id === p.id && !q.bankrupt ? " active" : "") + '">' +
-      '<span class="color-dot" style="background:' + q.color + '"></span>' +
+      '<span class="tok strip-emblem" style="--pc:' + q.color + '">' + pieceSVG(q.piece, q.tint) + "</span>" +
       esc(q.name) + " $" + q.cash +
       (q.inJail ? " " + micon("jail") : "") + "</span>").join("");
   $("#screen").innerHTML =
     '<div id="board">' + cells + centerHTML() + "</div>" +
     '<div id="hud">' +
       '<div id="turnbar">' +
-        '<span class="color-dot glow" style="background:' + p.color + ";color:" + p.color + '"></span>' +
+        '<span class="tok turn-emblem glow" style="--pc:' + p.color + '">' + pieceSVG(p.piece, p.tint) + "</span>" +
         '<span class="who">' + esc(p.name) + (p.human ? "" : " (bot)") + "</span>" +
-        '<span class="cash">$' + p.cash + "</span></div>" +
+        '<span class="cash">$' + p.cash + "</span>" +
+        '<button class="ctl' + (hideTokens ? " on" : "") + '" id="toggle-toks" title="Show / hide pieces" aria-label="Show or hide pieces">' + micon("eye") + "</button>" +
+        '<button class="ctl' + (fastMode ? " on" : "") + '" id="toggle-fast" title="Fast mode (skip animations)" aria-label="Fast mode">' + micon("fast") + "</button></div>" +
       '<div id="actions">' + actionsHTML() + "</div>" +
       '<div id="players">' + strips + "</div>" +
       '<div id="logbox"><div class="log-title">Game log</div>' +
@@ -320,9 +560,18 @@ function render() {
     b.addEventListener("click", () => {
       const t = b.dataset.act;
       if (t === "assets") return openAssets();
+      if (t === "trade") return openTrade();
       if (t === "newgame") { clearSave(); G = null; setupRows = null; renderSetup(); return; }
       act({ type: t });
     }));
+  const tToks = $("#toggle-toks");
+  if (tToks) tToks.addEventListener("click", () => { hideTokens = !hideTokens; render(); });
+  const tFast = $("#toggle-fast");
+  if (tFast) tFast.addEventListener("click", () => {
+    fastMode = !fastMode; savePref("monopoly-fast", fastMode);
+    toast(fastMode ? "Fast mode on — animations off" : "Fast mode off — animations on");
+    render();
+  });
 }
 
 // --- modals ----------------------------------------------------------------
@@ -422,6 +671,165 @@ function openAssets() {
       render();     // board behind the modal updates too
     }));
   $("#mclose").addEventListener("click", () => { closeModal(); render(); });
+}
+
+// --- trading ---------------------------------------------------------------
+function tradeableProps(pid) {
+  return Object.keys(G.props).map(Number)
+    .filter(i => G.props[i].owner === pid && Game.tradeable(G, i))
+    .sort((a, b) => a - b);
+}
+function gcolor(i) { return SPACES[i].group ? GROUPS[SPACES[i].group].color : "#7f7f95"; }
+// pull the live give/get objects out of the builder's Sets
+function tradeGive() { return { props: [...tradeState.give.props], cash: tradeState.give.cash, jail: tradeState.give.jail }; }
+function tradeGet() { return { props: [...tradeState.get.props], cash: tradeState.get.cash, jail: tradeState.get.jail }; }
+
+function openTrade() {
+  const me = Game.cur(G);
+  const others = Game.alive(G).filter(q => q.id !== me.id);
+  if (!others.length) { toast("No one left to trade with."); return; }
+  tradeState = {
+    toId: others[0].id,
+    give: { props: new Set(), cash: 0, jail: 0 },
+    get: { props: new Set(), cash: 0, jail: 0 },
+  };
+  renderTrade();
+}
+
+function tradeRow(i, side, on) {
+  return '<button class="trow' + (on ? " on" : "") + '" data-side="' + side + '" data-i="' + i + '">' +
+    '<span class="gdot" style="background:' + gcolor(i) + '"></span>' +
+    '<span class="tnm">' + esc(SPACES[i].name) + "</span>" +
+    (G.props[i].mortgaged ? '<span class="tmort">mtg</span>' : "") + "</button>";
+}
+
+function refreshTradeValidity() {
+  const me = Game.cur(G);
+  const bad = Game.canTrade(G, me.id, tradeState.toId, tradeGive(), tradeGet());
+  const btn = $("#tpropose");
+  if (btn) btn.disabled = !!bad;
+  const msg = $("#modal .tbad, #modal .tok");
+  if (msg) { msg.className = bad ? "tbad" : "tok"; msg.textContent = bad || "Looks fair — send it over."; }
+}
+
+function renderTrade() {
+  const me = Game.cur(G), ts = tradeState;
+  const other = G.players[ts.toId];
+  const others = Game.alive(G).filter(q => q.id !== me.id);
+  const chips = others.length > 1
+    ? '<div class="trade-who">' + others.map(o =>
+        '<button class="whochip' + (o.id === ts.toId ? " on" : "") + '" data-to="' + o.id + '">' +
+        '<span class="color-dot" style="background:' + o.color + '"></span>' + esc(o.name) + "</button>").join("") + "</div>"
+    : "";
+  const mine = tradeableProps(me.id), theirs = tradeableProps(ts.toId);
+  const giveList = mine.length ? mine.map(i => tradeRow(i, "give", ts.give.props.has(i))).join("")
+    : '<p class="tempty">No tradeable property.</p>';
+  const getList = theirs.length ? theirs.map(i => tradeRow(i, "get", ts.get.props.has(i))).join("")
+    : '<p class="tempty">No tradeable property.</p>';
+  const cashRow = (side, max) =>
+    '<div class="tcash"><span>Cash</span>' +
+    '<button class="tstep" data-side="' + side + '" data-d="-50">&minus;</button>' +
+    '<input class="tcashin" data-side="' + side + '" type="number" min="0" max="' + max + '" value="' + ts[side].cash + '">' +
+    '<button class="tstep" data-side="' + side + '" data-d="50">+</button></div>';
+  const jailRow = (side, holder) => holder.jailCards.length
+    ? '<div class="tjail"><span>Jail cards</span>' +
+      '<button class="tstep" data-side="' + side + '" data-j="-1">&minus;</button>' +
+      "<b>" + ts[side].jail + " / " + holder.jailCards.length + "</b>" +
+      '<button class="tstep" data-side="' + side + '" data-j="1">+</button></div>'
+    : "";
+  const bad = Game.canTrade(G, me.id, ts.toId, tradeGive(), tradeGet());
+
+  openModal("<h2>" + micon("cash") + " Trade</h2>" + chips +
+    '<div class="trade-cols">' +
+      '<div class="tcol"><div class="tcol-h" style="color:' + me.color + '">You give</div>' +
+        giveList + cashRow("give", me.cash) + jailRow("give", me) + "</div>" +
+      '<div class="tcol"><div class="tcol-h" style="color:' + other.color + '">' + esc(other.name) + " gives</div>" +
+        getList + cashRow("get", other.cash) + jailRow("get", other) + "</div>" +
+    "</div>" +
+    (bad ? '<p class="tbad">' + esc(bad) + "</p>" : '<p class="tok">Looks fair — send it over.</p>') +
+    '<div class="modal-actions">' +
+      '<button class="btn btn-go" id="tpropose"' + (bad ? " disabled" : "") + ">Propose</button>" +
+      '<button class="btn" id="tcancel">Cancel</button></div>');
+
+  $("#modal").querySelectorAll(".whochip").forEach(b => b.addEventListener("click", () => {
+    ts.toId = +b.dataset.to; ts.get = { props: new Set(), cash: 0, jail: 0 }; renderTrade();
+  }));
+  $("#modal").querySelectorAll(".trow").forEach(b => b.addEventListener("click", () => {
+    const set = ts[b.dataset.side].props, i = +b.dataset.i;
+    set.has(i) ? set.delete(i) : set.add(i); renderTrade();
+  }));
+  $("#modal").querySelectorAll(".tcashin").forEach(inp => inp.addEventListener("input", () => {
+    const side = inp.dataset.side, max = side === "give" ? me.cash : other.cash;
+    ts[side].cash = Math.max(0, Math.min(max, parseInt(inp.value || "0", 10) || 0));
+    refreshTradeValidity(); // avoid a full re-render so the field keeps focus
+  }));
+  $("#modal").querySelectorAll(".tstep").forEach(b => b.addEventListener("click", () => {
+    const side = b.dataset.side;
+    if (b.dataset.d) {
+      const max = side === "give" ? me.cash : other.cash;
+      ts[side].cash = Math.max(0, Math.min(max, ts[side].cash + (+b.dataset.d)));
+    } else {
+      const max = side === "give" ? me.jailCards.length : other.jailCards.length;
+      ts[side].jail = Math.max(0, Math.min(max, ts[side].jail + (+b.dataset.j)));
+    }
+    renderTrade();
+  }));
+  $("#tcancel").addEventListener("click", () => { tradeState = null; closeModal(); });
+  $("#tpropose").addEventListener("click", proposeTrade);
+}
+
+function proposeTrade() {
+  const me = Game.cur(G), to = G.players[tradeState.toId];
+  const give = tradeGive(), get = tradeGet();
+  const bad = Game.canTrade(G, me.id, to.id, give, get);
+  if (bad) { toast(bad); return; }
+  if (to.human) { tradeHandoff(me, to, give, get); return; }
+  const accepted = AI.evalTrade(G, to.id, { from: me.id, to: to.id, give, get });
+  openModal("<h2>" + esc(to.name) + " is considering&hellip;</h2><p class=\"tconsider\">Weighing your offer.</p>");
+  setTimeout(() => resolveTrade(accepted, me, to, give, get), 950);
+}
+
+function tradeSideHTML(o) {
+  const items = [
+    ...o.props.map(i => '<span class="titem"><span class="gdot" style="background:' + gcolor(i) + '"></span>' + esc(SPACES[i].name) + "</span>"),
+    o.cash ? '<span class="titem">$' + o.cash + "</span>" : "",
+    o.jail ? '<span class="titem">' + o.jail + " jail card" + (o.jail > 1 ? "s" : "") + "</span>" : "",
+  ].filter(Boolean).join("");
+  return items || '<span class="titem tempty">nothing</span>';
+}
+
+function tradeHandoff(me, to, give, get) {
+  openModal("<h2>Pass the phone</h2>" +
+    "<p>Hand the phone to <strong>" + esc(to.name) + "</strong> to weigh " + esc(me.name) + "'s offer.</p>" +
+    '<div class="modal-actions">' +
+      '<button class="btn btn-go" id="tready">I\'m ' + esc(to.name) + "</button>" +
+      '<button class="btn" id="tback">Back</button></div>');
+  $("#tready").addEventListener("click", () => tradeReview(me, to, give, get));
+  $("#tback").addEventListener("click", renderTrade);
+}
+
+function tradeReview(me, to, give, get) {
+  openModal("<h2>Offer for " + esc(to.name) + "</h2>" +
+    '<div class="treview"><div class="trv-h">You receive</div><div class="trv-items">' + tradeSideHTML(give) + "</div>" +
+    '<div class="trv-h">You give up</div><div class="trv-items">' + tradeSideHTML(get) + "</div></div>" +
+    '<div class="modal-actions">' +
+      '<button class="btn btn-go" id="taccept">Accept</button>' +
+      '<button class="btn btn-warn" id="tdecline">Decline</button></div>');
+  $("#taccept").addEventListener("click", () => resolveTrade(true, me, to, give, get));
+  $("#tdecline").addEventListener("click", () => resolveTrade(false, me, to, give, get));
+}
+
+function resolveTrade(accepted, me, to, give, get) {
+  tradeState = null;
+  if (accepted) {
+    const r = Game.dispatch(G, { type: "trade", to: to.id, give, get });
+    closeModal(); render();
+    toast(r.ok ? to.name + " accepted the trade!" : r.error);
+    if (r.ok) save();
+  } else {
+    closeModal(); render();
+    toast(to.name + " declined the offer.");
+  }
 }
 
 $("#menu-btn").addEventListener("click", () => {
